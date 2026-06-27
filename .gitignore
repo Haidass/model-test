@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 评测结果
+results/
+*.json
+
+# 临时文件
+*.tmp
+*.bak
