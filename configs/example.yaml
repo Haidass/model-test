@@ -1,0 +1,89 @@
+# ============================================================
+# model-test example config — Qwen3-143M (0721-multi)
+# ============================================================
+# Usage:
+#   python3 run.py configs/example.yaml                 # eval + plot
+#   python3 run.py configs/example.yaml --eval-only
+#   python3 run.py configs/example.yaml --plot-only
+#   python3 run.py configs/example.yaml --list-checkpoints
+#   python3 run.py configs/example.yaml --scores
+
+model:
+  # Model name (for log directory naming). Defaults to checkpoint_dir basename.
+  name: "0721-multi"
+
+  # Checkpoint directory containing iter_XXXXXXX subdirs
+  checkpoint_dir: "/mnt/models/0721-multi"
+
+  # Model architecture preset (see config.py MODEL_PRESETS)
+  # Available: qwen3-143M, qwen3-400M
+  preset: "qwen3-143M"
+
+  # Output directory for eval results and plots.
+  # null = checkpoint_dir/eval_results (recommended)
+  output_dir: null
+
+  # Optional: override specific model args from the preset
+  # overrides:
+  #   padded_vocab_size: 64000
+  #   tokenizer_path: /mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k
+
+# Benchmarks to evaluate.
+# Available: arc_easy, arc_challenge, hellaswag, piqa, openbookqa, winogrande, mmlu
+# Note: arc_easy automatically evaluates arc_challenge too (shared data).
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+
+runtime:
+  # Number of NPUs to use in parallel (each runs checkpoints in round-robin)
+  num_npus: 8
+
+  # Starting NPU ID (0-7 for 8-card machines)
+  npu_start: 0
+
+  # Checkpoint step filter:
+  #   null  = evaluate ALL checkpoints (default)
+  #   5000  = only evaluate every 5000 iters (+ latest)
+  step: null
+
+  # Evaluation batch size (higher = faster but more memory)
+  eval_batch_size: 16
+
+  # Skip checkpoints that already have complete results
+  skip_existing: true
+
+  # Tokens per training iteration (GBS × seq_len)
+  # 143M: GBS=128, seq_len=4096 → 524288
+  tokens_per_iter: 524288
+
+  # Few-shot count (0 = zero-shot)
+  num_fewshot: 0
+
+  # Base port for torchrun (each NPU gets a unique port offset)
+  master_port_base: 7000
+
+plot:
+  # Metrics to plot: "acc" (loglikelihood accuracy)
+  # "acc_norm" (length-normalized, used by lighteval v0.9.2 for ARC/HellaSwag/PIQA)
+  metrics:
+    - acc
+
+  # Y-axis range:
+  #   "auto" = auto-fit to data range with padding (recommended)
+  #   float  = fixed value (e.g. 0.0 or 20.0)
+  y_min: "auto"
+  y_max: "auto"
+
+  # Padding (in percentage points) added above and below data range when auto
+  y_padding: 3.0
+
+  # DPI for output images
+  dpi: 150
+
+  # Generate per-task subplots (each with independent auto-zoom)
+  separate_subplots: true
+
+  # Also generate an all-in-one combined plot
+  single_all_in_one: true

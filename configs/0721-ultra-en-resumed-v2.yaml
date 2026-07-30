@@ -1,0 +1,42 @@
+# ================================================================
+# 0721-ultra-en 断点续训后评测
+# 只评测 iter 34000 之后的 checkpoint, 结果存到单独目录
+# 原始评测结果 (eval_results/) 不受影响
+#
+# 用法:
+#   python3 run.py configs/0721-ultra-en-resumed.yaml
+#   python3 run.py configs/0721-ultra-en-resumed.yaml --list-checkpoints
+# ================================================================
+
+model:
+  name: "0721-ultra-en-resumed"
+  checkpoint_dir: "/mnt/models/0724-en-mix-34k"
+  preset: "qwen3-143M"
+  output_dir: "/mnt/models/0724-en-mix-34k/eval_results_resumed"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 1000
+  min_iter: 34000        # 只评测 iter > 34000 的 checkpoint
+  eval_batch_size: 32
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true
+  # annotate: true

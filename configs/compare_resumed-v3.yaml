@@ -1,0 +1,42 @@
+# ================================================================
+# 原始 vs 断点续训 对比
+# original: eval_results/ 里的全部历史分数
+# resumed:  eval_results_resumed/ 里 34000 之后的新分数
+#
+# 用法:
+#   # 先跑续训评测 (只需跑一次)
+#   python3 run.py configs/0721-ultra-en-resumed.yaml
+#
+#   # 然后生成对比图
+#   python3 run.py configs/compare_resumed.yaml --plot-only
+# ================================================================
+
+models:
+  - name: "original"
+    checkpoint_dir: "/mnt/models/0721-ultra-en"
+    preset: "qwen3-143M"
+    # output_dir: null → 默认 eval_results (原始日志)
+
+  - name: "resumed"
+    checkpoint_dir: "/mnt/models/0724-en-wiki-34k"
+    preset: "qwen3-143M"
+    # output_dir: "/mnt/models/0721-ultra-en/eval_results_resumed"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+
+runtime:
+  step: 1000
+  tokens_per_iter: 524288
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-v3"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  # annotate: true

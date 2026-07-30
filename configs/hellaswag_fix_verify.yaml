@@ -1,0 +1,29 @@
+# Verify hellaswag acc_norm fix — single checkpoint
+model:
+  name: "0724-en-wiki-34k-fix"
+  checkpoint_dir: "/mnt/models/0724-en-wiki-34k"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - hellaswag
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 38146
+  eval_batch_size: 32
+  skip_existing: false
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true
