@@ -37,6 +37,26 @@ PPL_PATTERN = re.compile(
 # ANSI escape sequences
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*[a-zA-Z]')
 
+# Abbreviated task names for compact table headers
+TASK_ABBREV = {
+    "arc_easy": "arc_e",
+    "arc_challenge": "arc_c",
+    "hellaswag": "hella",
+    "piqa": "piqa",
+    "openbookqa": "obqa",
+    "winogrande": "wgrande",
+    "mmlu": "mmlu",
+    "average": "avg",
+    "wikitext2": "wiki2",
+    "blimp": "blimp",
+    "arithmark": "arith",
+}
+
+
+def get_task_label(task):
+    """Get abbreviated display label for a task."""
+    return TASK_ABBREV.get(task, task)
+
 
 def strip_ansi(text):
     """Remove ANSI escape sequences from text."""
@@ -194,18 +214,6 @@ def scan_all_logs(model_name, log_dir, tokens_per_iter=524288):
                     if subject not in merged:
                         merged[subject] = score_data
 
-        # Compute arc_average if both arc_easy and arc_challenge exist
-        if "arc_easy" in merged and "arc_challenge" in merged:
-            e = merged["arc_easy"]
-            c = merged["arc_challenge"]
-            total_n = e["n"] + c["n"]
-            if total_n > 0:
-                merged["arc_average"] = {
-                    "acc": (e["acc"] * e["n"] + c["acc"] * c["n"]) / total_n,
-                    "acc_norm": (e["acc_norm"] * e["n"] + c["acc_norm"] * c["n"]) / total_n,
-                    "n": total_n,
-                }
-
         # Compute overall average: only when all 4 core benchmarks exist
         # (ensures comparability across checkpoints)
         avg_tasks = ["arc_easy", "arc_challenge", "hellaswag", "piqa"]
@@ -238,6 +246,9 @@ def get_latest_scores(model_data):
 def format_scores_table(model_data, tasks=None):
     """Format a text table of scores for all checkpoints.
 
+    Uses abbreviated task names and combined acc/norm columns
+    (e.g. "arc_e a/n" header, "52.30/45.50" data) for compact output.
+
     Args:
         model_data: list from scan_all_logs()
         tasks: list of task names to include (default: all)
@@ -262,13 +273,14 @@ def format_scores_table(model_data, tasks=None):
             if "bpb" in r:
                 ppl_tasks.add(task)
 
-    # Header
+    # Header — abbreviated task names, combined acc/norm columns
     header = f"{'Iter':>8}  {'Tokens(B)':>10}"
     for task in all_tasks:
+        label = get_task_label(task)
         if task in ppl_tasks:
-            header += f"  {task+' BPB':>12}  {task+' PPL':>12}"
+            header += f"  {label+' BPB':>12}  {label+' PPL':>10}"
         else:
-            header += f"  {task+' acc':>12}  {task+' norm':>12}"
+            header += f"  {label+' a/n':>14}"
     lines = [header, "-" * len(header)]
 
     for entry in model_data:
@@ -278,11 +290,16 @@ def format_scores_table(model_data, tasks=None):
                 r = entry["results"][task]
                 if "bpb" in r:
                     # Perplexity task: show BPB and PPL (lower=better)
-                    row += f"  {r['bpb']:>12.4f}  {r.get('ppl',0):>12.2f}"
+                    row += f"  {r['bpb']:>12.4f}  {r.get('ppl',0):>10.2f}"
                 else:
-                    row += f"  {r['acc']*100:>11.2f}%  {r['acc_norm']*100:>11.2f}%"
+                    # Combined acc/norm: 52.30/45.50
+                    combined = f"{r['acc']*100:.2f}/{r['acc_norm']*100:.2f}"
+                    row += f"  {combined:>14}"
             else:
-                row += f"  {'—':>12}  {'—':>12}"
+                if task in ppl_tasks:
+                    row += f"  {'—':>12}  {'—':>10}"
+                else:
+                    row += f"  {'—':>14}"
         lines.append(row)
 
     return "\n".join(lines)

@@ -1,0 +1,37 @@
+# model-test config — 143M, gen-all (multilingual web+code+wiki+cosmopedia), 100B target, training
+model:
+  name: "0724"
+  checkpoint_dir: "/mnt/models/0724-anneal-r6"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  # - mmlu
+  - blimp
+  - wikitext2
+  # - arithmark
+
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 8000           # null = all checkpoints
+  # min_iter: 700000 
+  eval_batch_size: 32
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+# plot:
+#   metrics:
+#     - acc
+#   y_min: "auto"
+#   y_max: "auto"
+#   y_padding: 3.0
+#   dpi: 150
+#   separate_subplots: true
+#   single_all_in_one: true

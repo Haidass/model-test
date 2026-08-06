@@ -1,7 +1,7 @@
 # model-test config — 143M, gen-all (multilingual web+code+wiki+cosmopedia), 100B target, training
 model:
-  name: "0721-ultra-en-score"
-  checkpoint_dir: "/mnt/models/0721-ultra-en-score"
+  name: "0721-ultra-en"
+  checkpoint_dir: "/mnt/models/0721-ultra-en"
   preset: "qwen3-143M"
   output_dir: null
 

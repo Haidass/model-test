@@ -1,0 +1,36 @@
+# model-test config — 143M, 0806-100b (续训100B, finepdfs:dclm:T0hq=30:28:20)
+# Resume from iter 100000 → 290734 (100B new, 20B decay)
+# WSD: stable 80B + decay 20B
+model:
+  name: "0806-100b"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-100b"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - blimp
+  - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000              # matches save_interval in training config
+  min_iter: 100000        # training starts from iter 100000
+  eval_batch_size: 128    # 143M fits easily, 4x speedup
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

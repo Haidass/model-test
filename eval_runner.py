@@ -31,6 +31,25 @@ from config import (
     resolve_model_args,
 )
 
+# ============================================================
+# Task duration estimates for LPT scheduling (seconds)
+# ============================================================
+# Used to sort tasks by estimated duration (longest first) for
+# better load balancing. Only relative order matters.
+# Based on 143M model, batch=32, no training contention.
+TASK_DURATION_ESTIMATES = {
+    "blimp": 536,
+    "wikitext2": 466,
+    "mmlu": 300,
+    "agieval": 200,
+    "hellaswag": 154,
+    "arc_easy": 47,
+    "winogrande": 30,
+    "openbookqa": 20,
+    "piqa": 19,
+    "arithmark": 11,
+}
+
 
 def discover_checkpoints(checkpoint_dir, step=None, output_dir=None, benchmarks=None,
                           skip_existing=True, min_iter=None):
@@ -118,6 +137,35 @@ def _log_has_results(log_path):
         return False
 
 
+def discover_tasks(checkpoint_dir, step=None, output_dir=None, benchmarks=None,
+                   skip_existing=True, min_iter=None):
+    """Discover all (ckpt, benchmark) task pairs to evaluate.
+
+    Per-benchmark skip_existing: only generates tasks for benchmarks that
+    don't already have results. This enables granular recovery — if a
+    checkpoint has 5/6 benchmarks done, only the missing one is re-run.
+
+    Returns: list of (iter_name, iter_num, ckpt_path, benchmark) tuples
+    """
+    # Get all checkpoints matching step/min_iter filters
+    # (skip_existing handled per-benchmark here, not per-ckpt)
+    checkpoints = discover_checkpoints(
+        checkpoint_dir, step, None, None, skip_existing=False, min_iter=min_iter
+    )
+
+    tasks = []
+    for name, iter_num, ckpt_path in checkpoints:
+        for b in benchmarks:
+            if skip_existing and output_dir:
+                log_key = "arc_easy" if b in ("arc_easy", "arc_challenge") else b
+                log_file = os.path.join(output_dir, f"{log_key}_iter_{iter_num:07d}.log")
+                if os.path.exists(log_file) and _log_has_results(log_file):
+                    continue
+            tasks.append((name, iter_num, ckpt_path, b))
+
+    return tasks
+
+
 def build_eval_command(ckpt_path, iter_num, benchmarks, npu_id, eval_batch_size,
                        preset_name, num_fewshot=0, master_port=7000, model_overrides=None):
     """Build the full bash command to run evaluation for one checkpoint.
@@ -198,6 +246,63 @@ def build_eval_command(ckpt_path, iter_num, benchmarks, npu_id, eval_batch_size,
     return script
 
 
+def build_single_task_command(ckpt_path, iter_num, benchmark, npu_id, eval_batch_size,
+                             preset_name, num_fewshot=0, master_port=7000, model_overrides=None):
+    """Build the bash command to run evaluation for a single (ckpt, benchmark) task.
+
+    Unlike build_eval_command which loops over all benchmarks, this builds
+    exactly one torchrun invocation. Used by the task-queue dispatcher.
+
+    Returns: bash script string
+    """
+    iter_name = f"iter_{iter_num:07d}"
+    tmp_dir = f"/tmp/eval_{iter_name}_npu{npu_id}"
+
+    if benchmark not in BENCHMARK_DATA:
+        raise ValueError(f"Unknown benchmark: {benchmark}")
+    data_path = BENCHMARK_DATA[benchmark]
+    task_name = f"{benchmark}_ll"
+
+    model_args = resolve_model_args(preset_name, model_overrides)
+    task_log = f"logs/eval_143M_{benchmark}_{iter_name}_npu{npu_id}.log"
+
+    lines = [
+        "set -o pipefail",
+        DOCKER_ENV,
+        f"rm -rf {tmp_dir}",
+        f"mkdir -p {tmp_dir}",
+        f"ln -s {ckpt_path} {tmp_dir}/{iter_name}",
+        f"echo {iter_num} > {tmp_dir}/latest_checkpointed_iteration.txt",
+        f"trap 'rm -rf {tmp_dir}' EXIT",
+        "",
+        f"export ASCEND_RT_VISIBLE_DEVICES={npu_id}",
+        f"export MASTER_ADDR=localhost",
+        f"export MASTER_PORT={master_port}",
+        "",
+        f"cd {MINDSPEED_ROOT}",
+        f"echo '--- Running {benchmark} ---'",
+        (
+            f"torchrun --nproc_per_node 1 --nnodes 1 --node_rank 0 "
+            f"--master_addr localhost --master_port {master_port} "
+            f"{EVAL_ENTRY} "
+            f"--no-chat-template "
+            f"--task-data-path {data_path} "
+            f"--task {task_name} "
+            f"--num-fewshot {num_fewshot} "
+            f"--evaluation-batch-size {eval_batch_size} "
+            f"--use-mcore-models "
+            f"--tensor-model-parallel-size 1 "
+            f"--pipeline-model-parallel-size 1 "
+            f"--expert-model-parallel-size 1 "
+            f"--load {tmp_dir} "
+            f"{model_args} "
+            f"2>&1 | tee {task_log}"
+        ),
+    ]
+
+    return "\n".join(lines)
+
+
 def run_eval_for_checkpoint(ckpt_path, iter_num, benchmarks, npu_id, eval_batch_size,
                             preset_name, output_dir, model_name, num_fewshot=0,
                             master_port_base=7000, model_overrides=None):
@@ -238,6 +343,52 @@ def run_eval_for_checkpoint(ckpt_path, iter_num, benchmarks, npu_id, eval_batch_
         dst = os.path.join(output_dir, f"{log_key}_iter_{iter_num:07d}.log")
         if os.path.exists(src):
             shutil.move(src, dst)
+
+    # Cleanup script
+    try:
+        os.remove(script_path)
+    except OSError:
+        pass
+
+    return result.returncode == 0
+
+
+def run_single_task(ckpt_path, iter_num, benchmark, npu_id, eval_batch_size,
+                    preset_name, output_dir, num_fewshot=0,
+                    master_port=7000, model_overrides=None):
+    """Run evaluation for a single (ckpt, benchmark) task on a specific NPU.
+
+    Builds and executes one torchrun invocation. Saves the result log
+    to output_dir. Used by the task-queue dispatcher.
+    """
+    iter_name = f"iter_{iter_num:07d}"
+    script = build_single_task_command(
+        ckpt_path, iter_num, benchmark, npu_id, eval_batch_size,
+        preset_name, num_fewshot, master_port, model_overrides
+    )
+
+    # Write script to a shared location (visible inside Docker container)
+    tmp_scripts = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".tmp")
+    os.makedirs(tmp_scripts, exist_ok=True)
+    script_path = os.path.join(tmp_scripts, f"eval_{iter_name}_{benchmark}_npu{npu_id}.sh")
+
+    with open(script_path, 'w') as f:
+        f.write("#!/bin/bash\n")
+        f.write(script)
+
+    # Run inside docker; output to run log
+    run_log = os.path.join(output_dir, f"run_{iter_name}_{benchmark}_npu{npu_id}.log")
+    docker_cmd = f"docker exec verl bash {script_path} > {run_log} 2>&1"
+
+    result = subprocess.run(docker_cmd, shell=True, capture_output=True, text=True, timeout=3600)
+
+    # Move per-task log from MindSpeed logs dir to output_dir
+    msllm_logs = os.path.join(MINDSPEED_ROOT, "logs")
+    log_key = "arc_easy" if benchmark in ("arc_easy", "arc_challenge") else benchmark
+    src = os.path.join(msllm_logs, f"eval_143M_{benchmark}_{iter_name}_npu{npu_id}.log")
+    dst = os.path.join(output_dir, f"{log_key}_iter_{iter_num:07d}.log")
+    if os.path.exists(src):
+        shutil.move(src, dst)
 
     # Cleanup script
     try:
@@ -390,6 +541,160 @@ def run_parallel_eval(cfg, output_dir, model_name):
             futures.append(f)
 
         # Wait for all to complete
+        concurrent.futures.wait(futures)
+
+    # Final summary
+    print()
+    print("=" * 60)
+    print("Evaluation Complete!")
+    print(f"  Total:     {total}")
+    print(f"  Done:      {completed[0] - failed[0] - skipped[0]}")
+    print(f"  Skipped:   {skipped[0]}")
+    print(f"  Failed:    {failed[0]}")
+    print(f"  Output:    {output_dir}")
+    print("=" * 60)
+
+    return failed[0] == 0
+
+
+def run_parallel_eval_queue(cfg, output_dir, model_name):
+    """Run parallel evaluation using a (ckpt, benchmark) task queue.
+
+    Each NPU pulls tasks from a shared queue. When one task finishes,
+    the NPU immediately picks up the next available task. Tasks are
+    sorted by estimated duration (LPT scheduling) for better load
+    balancing — long tasks (BLiMP, WikiText2) are started first so
+    short tasks fill in the gaps.
+
+    Key differences from run_parallel_eval:
+    - Task granularity: (ckpt, benchmark) instead of (ckpt, all benchmarks)
+    - Per-benchmark skip_existing: granular recovery from partial failures
+    - Dynamic work stealing: no NPU sits idle while others are still busy
+    """
+    rt = cfg["runtime"]
+    num_npus = rt["num_npus"]
+    npu_start = rt["npu_start"]
+    step = rt["step"]
+    min_iter = rt.get("min_iter")
+    eval_batch = rt["eval_batch_size"]
+    skip_existing = rt["skip_existing"]
+    tokens_per_iter = rt["tokens_per_iter"]
+    num_fewshot = rt["num_fewshot"]
+    port_base = rt.get("master_port_base", 7000)
+
+    model = cfg["model"]
+    preset = model["preset"]
+    ckpt_dir = model["checkpoint_dir"]
+    model_overrides = model.get("overrides", {})
+
+    benchmarks = cfg["benchmarks"]
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Discover all (ckpt, benchmark) tasks with per-benchmark skip
+    tasks = discover_tasks(
+        ckpt_dir, step, output_dir, benchmarks, skip_existing, min_iter
+    )
+
+    total = len(tasks)
+    if total == 0:
+        print("No tasks to evaluate (all may already have results).")
+        return True
+
+    # Sort by estimated duration (longest first) for LPT scheduling
+    tasks.sort(key=lambda t: TASK_DURATION_ESTIMATES.get(t[3], 60), reverse=True)
+
+    # Count unique checkpoints
+    unique_ckpts = len(set(t[1] for t in tasks))
+
+    print("=" * 60)
+    print("Parallel Task Queue Evaluation")
+    print(f"  Model:       {model_name} ({ckpt_dir})")
+    print(f"  Preset:      {preset}")
+    print(f"  Benchmarks:  {', '.join(benchmarks)}")
+    print(f"  NPUs:        {npu_start}-{npu_start + num_npus - 1} ({num_npus} parallel)")
+    print(f"  Step:        {'all' if step is None else f'every {step} iters'}")
+    print(f"  Batch size:  {eval_batch}")
+    print(f"  Total tasks: {total} ({unique_ckpts} ckpts x {len(benchmarks)} benchmarks)")
+    print(f"  Output dir:  {output_dir}")
+    print("=" * 60)
+    print()
+
+    # Build shared task queue
+    import queue
+    import threading
+    import concurrent.futures
+
+    task_queue = queue.Queue()
+    for task in tasks:
+        task_queue.put(task)
+
+    progress_lock = threading.Lock()
+    completed = [0]
+    failed = [0]
+    skipped = [0]
+
+    def worker(npu_idx):
+        npu_id = npu_start + npu_idx
+        # Fixed port per NPU (sequential tasks reuse the same port)
+        port = port_base + npu_id * 10 + 1
+
+        while True:
+            try:
+                task = task_queue.get_nowait()
+            except queue.Empty:
+                break
+
+            name, iter_num, ckpt_path, benchmark = task
+
+            # Check skip again (in case another worker just completed it)
+            if skip_existing:
+                log_key = "arc_easy" if benchmark in ("arc_easy", "arc_challenge") else benchmark
+                log_file = os.path.join(output_dir, f"{log_key}_iter_{iter_num:07d}.log")
+                if os.path.exists(log_file) and _log_has_results(log_file):
+                    with progress_lock:
+                        skipped[0] += 1
+                        completed[0] += 1
+                        tokens_B = iter_num * tokens_per_iter / 1e9
+                        print(f"  [{completed[0]}/{total}] SKIP {name}/{benchmark} ({tokens_B:.2f}B tokens)")
+                    task_queue.task_done()
+                    continue
+
+            tokens_B = iter_num * tokens_per_iter / 1e9
+            print(f"  [NPU {npu_id}] START {name}/{benchmark} ({tokens_B:.2f}B tokens)")
+
+            success = run_single_task(
+                ckpt_path, iter_num, benchmark, npu_id, eval_batch,
+                preset, output_dir, num_fewshot, port, model_overrides
+            )
+
+            # Extract score from log
+            scores_str = ""
+            log_key = "arc_easy" if benchmark in ("arc_easy", "arc_challenge") else benchmark
+            log_file = os.path.join(output_dir, f"{log_key}_iter_{iter_num:07d}.log")
+            if os.path.exists(log_file):
+                from log_parser import parse_eval_log
+                results = parse_eval_log(log_file)
+                if "total" in results:
+                    r = results["total"]
+                    if "bpb" in r:
+                        scores_str += f"  BPB={r['bpb']:.4f} PPL={r.get('ppl', 0):.2f}"
+                    else:
+                        scores_str += f"  acc={r['acc'] * 100:.1f}%"
+
+            with progress_lock:
+                completed[0] += 1
+                if success:
+                    print(f"  [{completed[0]}/{total}] DONE {name}/{benchmark} ({tokens_B:.2f}B tokens){scores_str}")
+                else:
+                    failed[0] += 1
+                    print(f"  [{completed[0]}/{total}] FAIL {name}/{benchmark} ({tokens_B:.2f}B tokens)")
+
+            task_queue.task_done()
+
+    # Run workers in parallel
+    with concurrent.futures.ThreadPoolExecutor(max_workers=num_npus) as executor:
+        futures = [executor.submit(worker, i) for i in range(num_npus)]
         concurrent.futures.wait(futures)
 
     # Final summary

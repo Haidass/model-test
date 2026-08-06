@@ -30,7 +30,6 @@ import matplotlib.ticker as mticker
 TASK_STYLE = {
     "arc_easy":       {"label": "ARC-Easy",      "color": "#2196F3", "marker": "o"},
     "arc_challenge":  {"label": "ARC-Challenge",  "color": "#FF5722", "marker": "s"},
-    "arc_average":    {"label": "ARC-Average",    "color": "#9C27B0", "marker": "D"},
     "hellaswag":      {"label": "HellaSwag",      "color": "#4CAF50", "marker": "^"},
     "piqa":           {"label": "PIQA",           "color": "#FF9800", "marker": "v"},
     "openbookqa":     {"label": "OpenBookQA",     "color": "#795548", "marker": "P"},
@@ -356,7 +355,7 @@ def run_plot_from_logs(model_names, log_dir, output_dir, tasks=None, metrics=Non
         plot_cfg = {}
 
     if tasks is None:
-        tasks = ["arc_easy", "arc_challenge", "arc_average", "hellaswag", "piqa", "average"]
+        tasks = ["arc_easy", "arc_challenge", "hellaswag", "piqa", "average"]
     if metrics is None:
         metrics = ["acc"]
 

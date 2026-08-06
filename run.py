@@ -108,8 +108,8 @@ def cmd_list_checkpoints(cfg):
 
 
 def cmd_eval(cfg, model_name, model_cfg=None):
-    """Run parallel evaluation for one model."""
-    from eval_runner import run_parallel_eval
+    """Run parallel evaluation for one model using the task-queue dispatcher."""
+    from eval_runner import run_parallel_eval_queue
 
     # For multi-model mode, build a single-model cfg
     if model_cfg is not None:
@@ -123,7 +123,7 @@ def cmd_eval(cfg, model_name, model_cfg=None):
     else:
         output_dir = resolve_output_dir(cfg)
 
-    return run_parallel_eval(
+    return run_parallel_eval_queue(
         single_cfg if model_cfg else cfg, output_dir, model_name
     )
 
@@ -151,16 +151,14 @@ def cmd_plot(cfg, model_name, model_cfg=None):
     tasks = []
     for b in benchmarks:
         if b == "arc_easy":
-            tasks.extend(["arc_easy", "arc_challenge", "arc_average"])
+            tasks.extend(["arc_easy", "arc_challenge"])
         elif b == "arc_challenge":
             if "arc_easy" not in tasks:
-                tasks.extend(["arc_easy", "arc_challenge", "arc_average"])
+                tasks.extend(["arc_easy", "arc_challenge"])
         else:
             tasks.append(b)
     seen = set()
     tasks = [t for t in tasks if not (t in seen or seen.add(t))]
-    if "arc_easy" in tasks and "arc_challenge" in tasks and "arc_average" not in tasks:
-        tasks.append("arc_average")
     tasks.append("average")
 
     tasks_str = repr(tasks)
@@ -230,16 +228,14 @@ def cmd_compare(cfg):
     tasks = []
     for b in benchmarks:
         if b == "arc_easy":
-            tasks.extend(["arc_easy", "arc_challenge", "arc_average"])
+            tasks.extend(["arc_easy", "arc_challenge"])
         elif b == "arc_challenge":
             if "arc_easy" not in tasks:
-                tasks.extend(["arc_easy", "arc_challenge", "arc_average"])
+                tasks.extend(["arc_easy", "arc_challenge"])
         else:
             tasks.append(b)
     seen = set()
     tasks = [t for t in tasks if not (t in seen or seen.add(t))]
-    if "arc_easy" in tasks and "arc_challenge" in tasks and "arc_average" not in tasks:
-        tasks.append("arc_average")
     tasks.append("average")
 
     # Build model specs: [(name, log_dir), ...]
