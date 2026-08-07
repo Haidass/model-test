@@ -1,0 +1,35 @@
+# model-test config — 143M, 0806-fresh-100b (fresh 100B, WSD 20B warmup + 10B decay)
+# ultrafineweb-en-T0-hq 50% + dclm 35% + math_all 5% + ultrafineweb-zh 10%
+model:
+  name: "0806-fresh-100b"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - blimp
+  - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000              # matches save_interval in training config
+  min_iter: 0             # fresh training, eval from start
+  eval_batch_size: 128    # 143M fits easily, 4x speedup
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

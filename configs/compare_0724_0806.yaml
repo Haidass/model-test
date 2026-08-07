@@ -1,0 +1,63 @@
+# ================================================================
+# model-test config — Multi-model comparison
+# 三个 143M 模型全方位对比: 各 benchmark 曲线 + 平均分曲线
+#
+# 用法:
+#   # 评测 + 对比图 (首次运行)
+#   python3 run.py configs/compare_0724_0806.yaml
+#
+#   # 只出对比图 (跳过评测, 需已有评测数据)
+#   python3 run.py configs/compare_0724_0806.yaml --plot-only
+#
+#   # 只看分数
+#   python3 run.py configs/compare_0724_0806.yaml --scores
+#
+#   # 查看 checkpoint
+#   python3 run.py configs/compare_0724_0806.yaml --list-checkpoints
+# ================================================================
+
+# 多模型列表 (至少 2 个)
+models:
+  # - name: "0721-multi"
+  #   checkpoint_dir: "/mnt/models/0721-multi"
+  #   preset: "qwen3-143M"
+  #   # output_dir: null  → 默认 checkpoint_dir/eval_results
+
+  # - name: "0721-qa"
+  #   checkpoint_dir: "/mnt/models/0721-qa"
+  #   preset: "qwen3-143M"
+
+  - name: "0806-fresh-100b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b"
+    preset: "qwen3-143M"
+  - name: "0724"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724"
+    preset: "qwen3-143M"
+# 评测的 benchmark
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000              # 每 5000 iter 评测一次
+  eval_batch_size: 16
+  skip_existing: true     # 跳过已有结果的 checkpoint
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  # 对比图输出目录
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-0806-0724"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true
+  # annotate: true           # 在数据点上标注分数
