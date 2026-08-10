@@ -1,0 +1,59 @@
+# ================================================================
+# model-test config — 20B fresh training comparison
+# 重点对比 hellaswag acc 趋势差异
+#
+# 模型列表:
+#   0809-fresh-20b-lr3e-3: fresh 20B, lr=3e-3, T0-hq+dclm+math+zh (WSD 10/70/20)
+#   0803-v1:              fresh 20B, lr=3e-4, pretrain_20B-main 单数据 (WSD 10/80/10)
+#   0803-v2:              fresh 20B, lr=3e-4, T0+wiki+pg19+wikihow+benchmark等 (WSD 10/80/10)
+#   0806-fresh-100b-new:  fresh 100B, lr=3e-4, 同数据配方(前20B可直接对比)
+#
+# 用法:
+#   python3 run.py configs/compare_20b_hellaswag.yaml
+#   python3 run.py configs/compare_20b_hellaswag.yaml --plot-only
+#   python3 run.py configs/compare_20b_hellaswag.yaml --scores
+#   python3 run.py configs/compare_20b_hellaswag.yaml --list-checkpoints
+# ================================================================
+
+models:
+  - name: "0809-fresh-20b-lr3e-3"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-20b-lr3e-3"
+    preset: "qwen3-143M"
+
+  - name: "0803-v1"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0803-v1"
+    preset: "qwen3-143M"
+
+  - name: "0803-v2"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0803-v2"
+    preset: "qwen3-143M"
+
+  - name: "0806-fresh-100b-new"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - hellaswag
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000
+  min_iter: 0
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-20b-hellaswag"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true
+  # annotate: true

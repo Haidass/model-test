@@ -7,16 +7,17 @@ model:
   output_dir: null
 
 benchmarks:
-  - arc_easy
-  - hellaswag
-  - piqa
-  - blimp
-  - wikitext2
+  # - arc_easy
+  # - hellaswag
+  # - piqa
+  # - blimp
+  # - wikitext2
+  - arithmark
 
 runtime:
   num_npus: 8
   npu_start: 0
-  step: 5000              # matches save_interval in training config
+  step: 40000              # matches save_interval in training config
   min_iter: 0             # fresh training, eval from start
   eval_batch_size: 128    # 143M fits easily, 4x speedup
   skip_existing: true

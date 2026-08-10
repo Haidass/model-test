@@ -1,0 +1,36 @@
+# model-test config — 143M, 0806-anneal-iter150k
+# Annealing: 从 0806-fresh-100b iter150k 恢复，20B decay (150k → 188k)
+# 数据: T0-hq 50% + dclm 33% + finemath 3% + wiki 5% + wikihow_qa 2% + minimind 3% + ultrafineweb-zh 3% + rewritten 1%
+model:
+  name: "0806-anneal-iter150k"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-anneal-iter150k"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - blimp
+  - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000              # matches save_interval in annealing config
+  min_iter: 150000        # annealing starts from iter 150000
+  eval_batch_size: 128    # 143M fits easily, 4x speedup
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

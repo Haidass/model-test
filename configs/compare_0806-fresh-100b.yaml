@@ -1,0 +1,58 @@
+# ================================================================
+# model-test config — Multi-model comparison
+# 两个 143M fresh 100B 模型对比: 0806-fresh-100b vs 0806-fresh-100b-new
+# 同数据配方(WSD 10B warmup + 80B stable + 10B decay), 对比各 benchmark 曲线
+#
+# 用法:
+#   # 评测 + 对比图 (首次运行)
+#   python3 run.py configs/compare_0806-fresh-100b.yaml
+#
+#   # 只出对比图 (跳过评测, 需已有评测数据)
+#   python3 run.py configs/compare_0806-fresh-100b.yaml --plot-only
+#
+#   # 只看分数
+#   python3 run.py configs/compare_0806-fresh-100b.yaml --scores
+#
+#   # 查看 checkpoint
+#   python3 run.py configs/compare_0806-fresh-100b.yaml --list-checkpoints
+# ================================================================
+
+# 多模型列表 (至少 2 个)
+models:
+  - name: "0806-fresh-100b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b"
+    preset: "qwen3-143M"
+
+  - name: "0806-fresh-100b-new"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+    preset: "qwen3-143M"
+
+# 评测的 benchmark
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000              # 每 5000 iter 评测一次
+  min_iter: 0            # fresh training, eval from start
+  eval_batch_size: 128    # 143M fits easily, 4x speedup
+  skip_existing: true     # 跳过已有结果的 checkpoint
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  # 对比图输出目录
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-0806-fresh-100b"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true
+  # annotate: true           # 在数据点上标注分数
