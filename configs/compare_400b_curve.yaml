@@ -1,0 +1,53 @@
+# ================================================================
+# model-test config — 0724 400B full training curve
+#
+# 单模型, 400B WSD 训练全程曲线
+# 762940 iters × 524288 tokens/iter = 400B tokens
+# WSD: 40B warmup (76294) + 320B stable (610352) + 40B decay (76294)
+#
+# 数据: T0 60% + zh 30% + code 5% + wiki 5%
+# LR: 3e-4, min_lr: 3e-5, adam_beta2: 0.92
+#
+# 已有 eval_results: 745 items (iter 5000-705000)
+# train_script config: 20260724_qwen3-143M_GEN-all_400B-wsd.yaml
+#
+# 用法:
+#   python3 run.py configs/compare_400b_curve.yaml
+#   python3 run.py configs/compare_400b_curve.yaml --plot-only
+#   python3 run.py configs/compare_400b_curve.yaml --scores
+# ================================================================
+
+models:
+  - name: "0724-400b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - blimp
+  - arithmark
+  - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 10000             # 400B = 762940 iters, 10k step → ~76 data points
+  min_iter: 0             # full range
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-400b-curve"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

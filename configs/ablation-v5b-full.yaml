@@ -1,0 +1,41 @@
+# model-test config — ablation v5b: full mix (pg19+wikihow+low zh)
+# Resume from iter735734, 50B stable, no decay
+#
+# Usage:
+#   python3 run.py configs/ablation-v5b-full.yaml
+#   python3 run.py configs/ablation-v5b-full.yaml --plot-only
+#   python3 run.py configs/ablation-v5b-full.yaml --scores
+
+model:
+  name: "v5b-full"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/ablation-v5b-full"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000
+  min_iter: 740000       # only eval new checkpoints (iter > 735734)
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 29999
+
+plot:
+  metrics:
+    - acc
+    - int_index
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

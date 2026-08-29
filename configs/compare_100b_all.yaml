@@ -1,0 +1,75 @@
+# ================================================================
+# model-test config — 100B scale models comparison
+#
+# 3 个 143M 模型在 ~100B tokens 量级的对比
+# 变量: 数据配方, 学习率, 退火策略, 是否resume
+#
+# 模型列表 (train_script config → data mix):
+# ┌──────────────────────┬──────────────────────────────────────────┬────────┬──────────────┬─────────┬──────────────────────────────────────────┐
+# │ Model                │ Data mix                                 │ LR     │ WSD schedule │ Adamβ2  │ Train config                             │
+# ├──────────────────────┼──────────────────────────────────────────┼────────┼──────────────┼─────────┼──────────────────────────────────────────┤
+# │ 0806-fresh-100b      │ T0-hq 53% + dclm 36% + math 1% + zh 10%  │ 3e-4   │ 10B/70B/20B  │ 0.95    │ 0806_fresh_100B-wsd.yaml                 │
+# │                      │ (fresh, decay to 0, clip=2.0)             │        │              │         │                                          │
+# │ 0809-100b-lr1.5e-3   │ T0-hq 53% + dclm 36% + math 1% + zh 10%  │ 1.5e-3 │ 2B/98B/0     │ 0.95    │ 0809_fresh_20B-wsd-lr1.5e-3.yaml         │
+# │                      │ (fresh, 无退火, clip=1.0)                 │        │              │         │                                          │
+# │ 0806-100b-resume     │ finepdfs-edu 31% + dclm 29% + T0-hq 21%  │ 3e-4   │ 40B/72B/20B  │ 0.92    │ 0806_resume_iter100k_100B-wsd.yaml       │
+# │                      │ + zh 15% + wiki 4% (resume from 0724)    │        │              │         │                                          │
+# └──────────────────────┴──────────────────────────────────────────┴────────┴──────────────┴─────────┴──────────────────────────────────────────┘
+# 关键差异:
+#   - 0806-fresh vs 0809-100b: 相同数据, LR 3e-4 vs 1.5e-3 (5x), 退火20B vs 无退火
+#   - 0806-fresh vs 0806-resume: fresh vs resume(0724-100k), 不同数据配方
+#   - 0806-resume: total 152.4B (290734 iters), 从0724-100k继续, 含finepdfs-edu
+#   - 0806-resume 的 eval 起始 iter=100000 (因为 resume from 0724-100k)
+#
+# 注意:
+#   - 0806-100b-resume 实际 152.4B (290734 iters), 前期(0→100k)是 0724 的 checkpoints
+#   - eval 时用 min_iter=100000 跳过 0724 已有 checkpoint, 只评测 resume 后的部分
+#   - 0721 也有 100B checkpoint (190734 iters), 但数据配方完全不同 (GEN-all 12路混合)
+#     不纳入此对比, 见 compare_300b.yaml
+#
+# 用法:
+#   python3 run.py configs/compare_100b_all.yaml
+#   python3 run.py configs/compare_100b_all.yaml --plot-only
+#   python3 run.py configs/compare_100b_all.yaml --scores
+# ================================================================
+
+models:
+  - name: "0806-fresh-100b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+    preset: "qwen3-143M"
+
+  - name: "0809-100b-lr1.5e-3"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-100b-lr1.5e-3"
+    preset: "qwen3-143M"
+
+  - name: "0806-100b-resume"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-100b"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000
+  min_iter: 0              # 0806-resume 的 ckpt 从 iter_105000 开始, 自动跳过
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-100b-all"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

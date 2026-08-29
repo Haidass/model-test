@@ -1,0 +1,57 @@
+# ================================================================
+# model-test config — 358.2B vs 400B (0724) comparison
+#
+# 对比不同训练规模的收敛曲线:
+# ┌────────────────────────┬──────────┬──────────────────────────────────────┐
+# │ Model                  │ Tokens   │ Data mix & notes                     │
+# ├────────────────────────┼──────────┼──────────────────────────────────────┤
+# │ 0809-fresh-358b        │ 358.2B   │ 3阶段 fresh, T0-hq+finemath+zh      │
+# │ 0724 (400B)            │ 400B     │ 旧模型, 含 benchmark 数据泄漏        │
+# └────────────────────────┴──────────┴──────────────────────────────────────┘
+#
+# 注意: 0724 的 checkpoint 命名不同 (haida_base-ckpt600k 等),
+#   step filter 不适用, 需要 list-checkpoints 确认可用范围。
+#   0724 eval_results 已有, 主要看对比图。
+#
+# Usage:
+#   python3 run.py configs/compare_358b_vs_400b.yaml
+#   python3 run.py configs/compare_358b_vs_400b.yaml --plot-only
+#   python3 run.py configs/compare_358b_vs_400b.yaml --scores
+# ================================================================
+
+models:
+  - name: "0809-fresh-358b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3"
+    preset: "qwen3-143M"
+
+  - name: "0724-400b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 10000
+  min_iter: 0
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-358b-vs-400b"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

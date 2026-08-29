@@ -2,7 +2,7 @@
 # ultrafineweb-en-T0-hq 50% + dclm 35% + math_all 5% + ultrafineweb-zh 10%
 model:
   name: "0809-fresh-20b-lr3e-3"
-  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-90b-lr3e-3"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-20b-lr3e-3"
   preset: "qwen3-143M"
   output_dir: null
 

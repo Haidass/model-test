@@ -160,6 +160,7 @@ def cmd_plot(cfg, model_name, model_cfg=None):
     seen = set()
     tasks = [t for t in tasks if not (t in seen or seen.add(t))]
     tasks.append("average")
+    tasks.append("int_index")
 
     tasks_str = repr(tasks)
     metrics_str = repr(metrics)
@@ -237,6 +238,7 @@ def cmd_compare(cfg):
     seen = set()
     tasks = [t for t in tasks if not (t in seen or seen.add(t))]
     tasks.append("average")
+    tasks.append("int_index")
 
     # Build model specs: [(name, log_dir), ...]
     model_specs = []
@@ -314,6 +316,8 @@ def cmd_print_scores(cfg, model_name, model_cfg=None):
 
     latest = data[-1]
     print(f"Latest checkpoint: iter {latest['iter']} ({latest['tokens_B']:.2f}B tokens)")
+    if latest.get("int_index") is not None:
+        print(f"  {'Int Index':15s}: {latest['int_index']:.2f}")
     for task, scores in sorted(latest["results"].items()):
         if "bpb" in scores:
             print(f"  {task:15s}: BPB={scores['bpb']:.4f}  PPL={scores.get('ppl',0):.2f}  "

@@ -10,7 +10,7 @@
 
 model:
   name: "0721-ultra-en-resumed"
-  checkpoint_dir: "/mnt/models/0721-ultra-en"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0721-ultra-en"
   preset: "qwen3-143M"
   output_dir: "/mnt/models/0721-ultra-en/eval_results_resumed"
 

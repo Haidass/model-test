@@ -1,0 +1,66 @@
+# model-test config — 143M, 0809-fresh-358b (3-stage 358.2B fresh training)
+#
+# 3阶段训练:
+#   Stage 1: 0→286102 (150B), 70/1/29, warmup 4B, 无退火
+#   Stage 2: 286102→572204 (150B), 60/5/35, 无退火
+#   Stage 3: 572204→683307 (58.2B), 80/4.1/15.9, 20B退火
+#
+# 数据: T0-hq 241.6B(1.0ep) + finemath 11.4B(1.0ep) + zh 133.3B(0.69ep)
+# LR: 1.5e-3, warmup 4B, stable 338.2B, decay 20B
+#
+# Usage:
+#   python3 run.py configs/0809-fresh-358b.yaml
+#   python3 run.py configs/0809-fresh-358b.yaml --plot-only
+#   python3 run.py configs/0809-fresh-358b.yaml --scores
+#   python3 run.py configs/0809-fresh-358b.yaml --list-checkpoints
+
+model:
+  name: "0809-fresh-358b"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay40b"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay20b"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay80b-r8"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay20b-r8"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay20b-r8-v2"
+  # checkpoint_dir:  "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay20b-r8-v3"
+  # checkpoint_dir:   "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay20b-r8-v4"
+  checkpoint_dir:   "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a2-decay20b-r8-v5"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-8k"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-v3"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0813-fresh-386b-stage2-decay"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-bs64"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-bs16"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3-ablation-v6a-high-synth"
+  preset: "qwen3-143M"
+  output_dir: null
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+  # - blimp
+  # - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000             # 683k iters → ~69 eval points
+  # min_iter: 550000       # re-eval from iter 375000
+  eval_batch_size: 128    # 143M fits easily, 4x speedup
+  skip_existing: true   # force re-eval; old logs are from previous training run
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 29999
+
+plot:
+  metrics:
+    - acc
+    - int_index
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

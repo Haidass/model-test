@@ -1,0 +1,70 @@
+# ================================================================
+# model-test config — 100B fresh vs 400B (at 100B equivalent)
+#
+# 对比 fresh 100B 训练与 400B 训练在 100B token 处的表现
+# 不同数据配方, 不同训练规模, 相同架构 (143M)
+#
+# 模型列表 (train_script config):
+# ┌──────────────────────┬──────────────────────────────────┬────────┬──────────────────┬──────────────┐
+# │ Model                │ Data mix                        │ LR      │ WSD              │ Train config │
+# ├──────────────────────┼──────────────────────────────────┼────────┼──────────────────┼──────────────┤
+# │ 0806-fresh-100b      │ T0-hq 53% + dclm 36% + math+zh  │ 3e-4    │ 10/70/20B        │ 0806_fresh   │
+# │ 0809-100b-lr1.5e-3   │ T0-hq 53% + dclm 36% + math+zh  │ 1.5e-3  │ 无退火           │ 0809_20B     │
+# │ 0724 (first 100B)    │ T0 60% + zh 30% + code+wiki 10% │ 3e-4    │ 40/320/40B (大WSD)│ 0724_400B    │
+# └──────────────────────┴──────────────────────────────────┴────────┴──────────────────┴──────────────┘
+# 关键差异:
+#   - 数据配方不同: 0806/0809 用 T0-hq+dclm+math+zh, 0724 用 T0+zh+code+wiki
+#   - 0724 warmup=40B (76294 iters), 0806 warmup=10B (19073 iters)
+#   - 0724 训练到 400B, 这里只看前 100B (iter 0-190734)
+#   - 0724 的 100B 处 = warmup 完成 + stable 60B, 还在 stable phase
+#
+# 注意: 0724 的 min_iter=0, 评估 0-190734 iters 范围
+#
+# 用法:
+#   python3 run.py configs/compare_100b_vs_400b.yaml
+#   python3 run.py configs/compare_100b_vs_400b.yaml --plot-only
+#   python3 run.py configs/compare_100b_vs_400b.yaml --scores
+# ================================================================
+
+models:
+  - name: "0806-fresh-100b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+    preset: "qwen3-143M"
+
+  - name: "0809-100b-lr1.5e-3"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-100b-lr1.5e-3"
+    preset: "qwen3-143M"
+
+  - name: "0724-400b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  # - blimp
+  - arithmark
+  # - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000
+  min_iter: 0             # evaluate from start (includes 0724's first 100B)
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-100b-vs-400b"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

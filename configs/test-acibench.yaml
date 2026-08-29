@@ -1,0 +1,39 @@
+# ================================================================
+# model-test config — ACI-Bench integration test
+# 直接在 Megatron checkpoint 上跑 ACI-Bench (无 HF 转换)
+# 用 evaluation_acibench.py + torchrun，和其他 benchmark 一样
+#
+# 用法:
+#   python3 run.py configs/test-acibench.yaml
+#   python3 run.py configs/test-acibench.yaml --list-checkpoints
+#   python3 run.py configs/test-acibench.yaml --scores
+# ================================================================
+
+model:
+  name: "0806-fresh-100b-new"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+  preset: "qwen3-143M"
+
+benchmarks:
+  - acibench
+
+runtime:
+  num_npus: 1
+  npu_start: 0
+  step: null               # 只评测 latest checkpoint
+  min_iter: 180000         # 只评测最后几个 checkpoint
+  eval_batch_size: 1
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

@@ -1,7 +1,7 @@
 # model-test config — 143M, en-l3-qa (English web + QA), 20B tokens WSD
 model:
   name: "0721-qa"
-  checkpoint_dir: "/mnt/models/0721-qa"
+  checkpoint_dir: "/mnt/models/00_TRAIN_RES/0721-qa"
   preset: "qwen3-143M"
   output_dir: null
 

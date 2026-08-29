@@ -8,6 +8,7 @@ model:
   output_dir: null
 
 benchmarks:
+  - arithmark
   - arc_easy
   - hellaswag
   - piqa

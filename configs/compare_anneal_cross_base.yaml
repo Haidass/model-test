@@ -1,0 +1,65 @@
+# ================================================================
+# model-test config — 退火基座对比: 0724 (400B) vs 0806 (100B)
+#
+# 不同预训练基座的退火效果对比
+# 两个模型用相似的退火数据配方, 但基座不同:
+#   - 0724-anneal-r10: 从 0724 (400B, ~360B trained) iter 685000 恢复
+#   - 0806-anneal-150k: 从 0806-fresh-100b (100B, ~78B trained) iter 150000 恢复
+#
+# 退火数据配方对比 (train_script config):
+# ┌──────────────────────┬─────────────────────────────────────────────────────┬──────────┐
+# │ Model                │ Anneal data mix                                     │ Decay    │
+# ├──────────────────────┼─────────────────────────────────────────────────────┼──────────┤
+# │ 0724-anneal-r10      │ finepdfs 36 + dclm 32 + T0-hq 16 + wiki 5 + zh 3   │ 20B      │
+# │ 0806-anneal-150k     │ T0-hq 47 + dclm 31 + finemath 3 + wiki 8 + zh 3   │ 20B      │
+# └──────────────────────┴─────────────────────────────────────────────────────┴──────────┘
+# 共同点: T0-hq + dclm 为主, 中文 3%, 20B decay
+# 差异: r10 用 finepdfs 替代部分 T0-hq, 0806 加了 finemath+wiki
+#
+# 注意:
+#   - iter 范围不同: r10 = 685000-723147, 0806 = 150000-188146
+#   - 对比图 x 轴为 tokens, 两者 token 范围不重叠 (360B vs 78B)
+#   - 建议用 --plot-only 查看已有 eval 数据
+#
+# 用法:
+#   python3 run.py configs/compare_anneal_cross_base.yaml --plot-only
+#   python3 run.py configs/compare_anneal_cross_base.yaml --scores
+# ================================================================
+
+models:
+  - name: "0724-anneal-r10"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r10"
+    preset: "qwen3-143M"
+
+  - name: "0806-anneal-150k"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-anneal-iter150k"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - blimp
+  - arithmark
+  - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-anneal-cross-base"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

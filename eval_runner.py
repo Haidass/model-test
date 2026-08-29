@@ -28,6 +28,7 @@ from config import (
     TASK_GROUPS,
     DOCKER_CONTAINER,
     DOCKER_ENV,
+    MODEL_PRESETS,
     resolve_model_args,
 )
 
@@ -48,6 +49,7 @@ TASK_DURATION_ESTIMATES = {
     "openbookqa": 20,
     "piqa": 19,
     "arithmark": 11,
+    "acibench": 1500,
 }
 
 
@@ -95,8 +97,8 @@ def discover_checkpoints(checkpoint_dir, step=None, output_dir=None, benchmarks=
             if iter_num % step != 0 and iter_num != latest_iter:
                 continue
 
-        # Min iter filter (only evaluate checkpoints after min_iter)
-        if min_iter is not None and iter_num <= min_iter:
+        # Min iter filter (only evaluate checkpoints >= min_iter)
+        if min_iter is not None and iter_num < min_iter:
             continue
 
         # Skip existing
@@ -132,7 +134,7 @@ def _log_has_results(log_path):
         # Strip ANSI
         import re
         text = re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', text)
-        return 'total acc' in text or 'total PPL' in text
+        return 'total acc' in text or 'total PPL' in text or 'aciScore' in text
     except Exception:
         return False
 
@@ -246,6 +248,64 @@ def build_eval_command(ckpt_path, iter_num, benchmarks, npu_id, eval_batch_size,
     return script
 
 
+def build_acibench_command(ckpt_path, iter_num, npu_id, preset_name,
+                           master_port=7000, model_overrides=None,
+                           acibench_limit=500):
+    """Build bash command for ACI-Bench evaluation.
+
+    Uses torchrun + evaluation_acibench.py (same pattern as other benchmarks).
+    Loads Megatron checkpoint directly — no HF conversion.
+    Registers forward hooks on attention layers to capture attention_probs.
+
+    Returns: bash script string
+    """
+    iter_name = f"iter_{iter_num:07d}"
+    tmp_dir = f"/tmp/eval_{iter_name}_npu{npu_id}"
+
+    model_args = resolve_model_args(preset_name, model_overrides)
+    data_path = BENCHMARK_DATA["acibench"]
+    task_log = f"logs/eval_143M_acibench_{iter_name}_npu{npu_id}.log"
+    eval_entry = os.path.join(MINDSPEED_ROOT, "evaluation_acibench.py")
+
+    lines = [
+        "set -o pipefail",
+        DOCKER_ENV,
+        # Create temp dir for checkpoint isolation (same as standard eval)
+        f"rm -rf {tmp_dir}",
+        f"mkdir -p {tmp_dir}",
+        f"ln -s {ckpt_path} {tmp_dir}/{iter_name}",
+        f"echo {iter_num} > {tmp_dir}/latest_checkpointed_iteration.txt",
+        f"trap 'rm -rf {tmp_dir}' EXIT",
+        "",
+        f"export ASCEND_RT_VISIBLE_DEVICES={npu_id}",
+        f"export MASTER_ADDR=localhost",
+        f"export MASTER_PORT={master_port}",
+        "",
+        f"cd {MINDSPEED_ROOT}",
+        f"mkdir -p logs",
+        f"echo '--- Running ACI-Bench (Megatron checkpoint, no conversion) ---'",
+        (
+            f"torchrun --nproc_per_node 1 --nnodes 1 --node_rank 0 "
+            f"--master_addr localhost --master_port {master_port} "
+            f"{eval_entry} "
+            f"--no-chat-template "
+            f"--task-data-path {data_path} "
+            f"--task acibench_ll "
+            f"--acibench-limit {acibench_limit} "
+            f"--acibench-max-length 256 "
+            f"--use-mcore-models "
+            f"--tensor-model-parallel-size 1 "
+            f"--pipeline-model-parallel-size 1 "
+            f"--expert-model-parallel-size 1 "
+            f"--load {tmp_dir} "
+            f"{model_args} "
+            f"2>&1 | tee {task_log}"
+        ),
+    ]
+
+    return "\n".join(lines)
+
+
 def build_single_task_command(ckpt_path, iter_num, benchmark, npu_id, eval_batch_size,
                              preset_name, num_fewshot=0, master_port=7000, model_overrides=None):
     """Build the bash command to run evaluation for a single (ckpt, benchmark) task.
@@ -260,11 +320,39 @@ def build_single_task_command(ckpt_path, iter_num, benchmark, npu_id, eval_batch
 
     if benchmark not in BENCHMARK_DATA:
         raise ValueError(f"Unknown benchmark: {benchmark}")
+
+    # ACI-Bench uses a different evaluation path (HF conversion + attention harness)
+    if benchmark == "acibench":
+        return build_acibench_command(
+            ckpt_path, iter_num, npu_id, preset_name,
+            master_port, model_overrides
+        )
+
     data_path = BENCHMARK_DATA[benchmark]
     task_name = f"{benchmark}_ll"
 
     model_args = resolve_model_args(preset_name, model_overrides)
     task_log = f"logs/eval_143M_{benchmark}_{iter_name}_npu{npu_id}.log"
+
+    # Build the torchrun command as a reusable string with port parameter.
+    # Retry up to 3 times with port+1 each retry to handle stale TCPStore
+    # servers from previous crashed torchrun processes ("nonce" errors).
+    torchrun_cmd = (
+        f"torchrun --nproc_per_node 1 --nnodes 1 --node_rank 0 "
+        f"--master_addr localhost --master_port $RUN_PORT "
+        f"{EVAL_ENTRY} "
+        f"--no-chat-template "
+        f"--task-data-path {data_path} "
+        f"--task {task_name} "
+        f"--num-fewshot {num_fewshot} "
+        f"--evaluation-batch-size {eval_batch_size} "
+        f"--use-mcore-models "
+        f"--tensor-model-parallel-size 1 "
+        f"--pipeline-model-parallel-size 1 "
+        f"--expert-model-parallel-size 1 "
+        f"--load {tmp_dir} "
+        f"{model_args}"
+    )
 
     lines = [
         "set -o pipefail",
@@ -277,27 +365,22 @@ def build_single_task_command(ckpt_path, iter_num, benchmark, npu_id, eval_batch
         "",
         f"export ASCEND_RT_VISIBLE_DEVICES={npu_id}",
         f"export MASTER_ADDR=localhost",
-        f"export MASTER_PORT={master_port}",
         "",
         f"cd {MINDSPEED_ROOT}",
         f"echo '--- Running {benchmark} ---'",
-        (
-            f"torchrun --nproc_per_node 1 --nnodes 1 --node_rank 0 "
-            f"--master_addr localhost --master_port {master_port} "
-            f"{EVAL_ENTRY} "
-            f"--no-chat-template "
-            f"--task-data-path {data_path} "
-            f"--task {task_name} "
-            f"--num-fewshot {num_fewshot} "
-            f"--evaluation-batch-size {eval_batch_size} "
-            f"--use-mcore-models "
-            f"--tensor-model-parallel-size 1 "
-            f"--pipeline-model-parallel-size 1 "
-            f"--expert-model-parallel-size 1 "
-            f"--load {tmp_dir} "
-            f"{model_args} "
-            f"2>&1 | tee {task_log}"
-        ),
+        "",
+        "# Retry loop: stale TCPStore servers from previous runs can cause",
+        "# 'nonce == returnedNonce' crashes. Retry with port+1 to sidestep.",
+        f"for attempt in 1 2 3; do",
+        f"  RUN_PORT=$(( {master_port} + attempt - 1 ))",
+        f"  export MASTER_PORT=$RUN_PORT",
+        f"  {torchrun_cmd} 2>&1 | tee {task_log}",
+        f"  rc=${{PIPESTATUS[0]}}",
+        f"  if [ $rc -eq 0 ]; then break; fi",
+        f"  echo \"Attempt $attempt failed (port $RUN_PORT, rc=$rc), retrying...\"",
+        f"  sleep 3",
+        f"done",
+        f"exit $rc",
     ]
 
     return "\n".join(lines)
@@ -380,7 +463,9 @@ def run_single_task(ckpt_path, iter_num, benchmark, npu_id, eval_batch_size,
     run_log = os.path.join(output_dir, f"run_{iter_name}_{benchmark}_npu{npu_id}.log")
     docker_cmd = f"docker exec verl bash {script_path} > {run_log} 2>&1"
 
-    result = subprocess.run(docker_cmd, shell=True, capture_output=True, text=True, timeout=3600)
+    # ACI-Bench needs longer timeout (checkpoint conversion + attention eval)
+    timeout = 7200 if benchmark == "acibench" else 3600
+    result = subprocess.run(docker_cmd, shell=True, capture_output=True, text=True, timeout=timeout)
 
     # Move per-task log from MindSpeed logs dir to output_dir
     msllm_logs = os.path.join(MINDSPEED_ROOT, "logs")
@@ -510,14 +595,19 @@ def run_parallel_eval(cfg, output_dir, model_name):
                 if os.path.exists(log_file):
                     from log_parser import parse_eval_log
                     results = parse_eval_log(log_file)
-                    if "total" in results:
+                    if log_key == "arc_easy":
+                        # arc_easy log contains both arc_easy and arc_challenge
+                        for sub in ("arc_easy", "arc_challenge"):
+                            if sub in results:
+                                r = results[sub]
+                                scores_str += f"  {sub}: acc={r['acc']*100:.1f}% acc_norm={r.get('acc_norm',0)*100:.1f}%"
+                    elif "total" in results:
                         r = results["total"]
                         if "bpb" in r:
                             # Perplexity task: show BPB (lower=better) and PPL
                             scores_str += f"  {b}=BPB {r['bpb']:.4f} PPL {r.get('ppl', 0):.2f}"
                         else:
-                            acc = r["acc"]
-                            scores_str += f"  {b}={acc*100:.1f}%"
+                            scores_str += f"  {b}: acc={r['acc']*100:.1f}% acc_norm={r.get('acc_norm',0)*100:.1f}%"
 
             with progress_lock:
                 completed[0] += 1
@@ -636,8 +726,7 @@ def run_parallel_eval_queue(cfg, output_dir, model_name):
 
     def worker(npu_idx):
         npu_id = npu_start + npu_idx
-        # Fixed port per NPU (sequential tasks reuse the same port)
-        port = port_base + npu_id * 10 + 1
+        task_counter = 0
 
         while True:
             try:
@@ -660,6 +749,13 @@ def run_parallel_eval_queue(cfg, output_dir, model_name):
                     task_queue.task_done()
                     continue
 
+            # Rotating port per task to avoid TCPStore TIME_WAIT collisions.
+            # Each NPU has 9 ports (offsets 1-9); cycling ensures the same
+            # port isn't reused within 9 tasks (>60s at min 11s/task, safe
+            # vs TCP TIME_WAIT of 60s). Fixes "nonce == returnedNonce" crash.
+            port = port_base + npu_id * 10 + 1 + (task_counter % 9)
+            task_counter += 1
+
             tokens_B = iter_num * tokens_per_iter / 1e9
             print(f"  [NPU {npu_id}] START {name}/{benchmark} ({tokens_B:.2f}B tokens)")
 
@@ -675,12 +771,18 @@ def run_parallel_eval_queue(cfg, output_dir, model_name):
             if os.path.exists(log_file):
                 from log_parser import parse_eval_log
                 results = parse_eval_log(log_file)
-                if "total" in results:
+                if log_key == "arc_easy":
+                    # arc_easy log contains both arc_easy and arc_challenge
+                    for sub in ("arc_easy", "arc_challenge"):
+                        if sub in results:
+                            r = results[sub]
+                            scores_str += f"  {sub}: acc={r['acc']*100:.1f}% acc_norm={r.get('acc_norm',0)*100:.1f}%"
+                elif "total" in results:
                     r = results["total"]
                     if "bpb" in r:
                         scores_str += f"  BPB={r['bpb']:.4f} PPL={r.get('ppl', 0):.2f}"
                     else:
-                        scores_str += f"  acc={r['acc'] * 100:.1f}%"
+                        scores_str += f"  acc={r['acc']*100:.1f}% acc_norm={r.get('acc_norm',0)*100:.1f}%"
 
             with progress_lock:
                 completed[0] += 1

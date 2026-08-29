@@ -1,0 +1,88 @@
+# ================================================================
+# model-test config — 380-400B scale models comparison
+#
+# 3 个 143M 模型在 ~380-400B tokens 量级的对比
+# 变量: 数据配方, 学习率, 退火策略, 训练模式 (fresh vs resume)
+#
+# 模型列表 (train_script config → data mix):
+# ┌──────────────────────┬──────────────────────────────────────────┬────────┬──────────────┬─────────┬──────────────────────────────────────────┐
+# │ Model                │ Data mix                                 │ LR     │ WSD schedule │ Adamβ2  │ Train config                             │
+# ├──────────────────────┼──────────────────────────────────────────┼────────┼──────────────┼─────────┼──────────────────────────────────────────┤
+# │ 0724-400b            │ T0 60% + zh 30% + code 5% + wiki 5%      │ 3e-4   │ 40B/320B/40B │ 0.92    │ 0724_GEN-all_400B-wsd.yaml               │
+# │                      │ (resume, 400B, decay 40B to 3e-5)        │        │              │         │                                          │
+# │ 0809-386b            │ 3-stage:                                 │ 1.5e-3 │ S1: 4B/146B  │ 0.95    │ 0813_fresh_386b-stage1/2/3.yaml           │
+# │                      │   S1(150B): T0-hq 70% + math 1% + zh 29% │        │ S2: 0B/150B  │         │                                          │
+# │                      │   S2(150B): T0-hq 48% + dclm 12% +       │        │ S3: 0B/60B   │         │                                          │
+# │                      │            math 5% + zh 35%              │        │ +20B decay   │         │                                          │
+# │                      │   S3(80.7B): T0-hq 80% + math 3% + zh 17%│        │              │         │                                          │
+# │                      │ (fresh 3-stage, 380.8B, decay 20B to 0)  │        │              │         │                                          │
+# │ 0724-anneal-r7       │ T0 51% + wiki 12% + pg19 7% + zh 7% +   │ 3e-4   │ 40B/319B/40B │ 0.92    │ 0803_anneal_r7_0724_iter685k.yaml         │
+# │                      │ minimind 9% + rewritten 3% + ...         │        │ (resume from│         │                                          │
+# │                      │ (resume from 0724-685k, 40B decay)      │        │  0724-685k)  │         │                                          │
+# └──────────────────────┴──────────────────────────────────────────┴────────┴──────────────┴─────────┴──────────────────────────────────────────┘
+# 关键差异:
+#   - 0724-400b: 原始配方, lr=3e-4, clip=2.0, warmup=40B, decay=40B (10/80/10 split)
+#   - 0809-386b: 新配方 (T0-hq为核心), lr=1.5e-3 (5x), clip=1.0, warmup=4B, decay=20B
+#   - 0724-r7: 退火实验, 从0724-685k(≈360B)继续, 换数据, 40B decay
+#   - 0724 和 0809 都是 full training (fresh), r7 是 annealing (resume + 换数据 + decay)
+#   - 0724 的 EN/ZH = 65/35, 0809 全局 EN/ZH ≈ 66/34
+#   - 0724 的 warmup 占 10% (40B), 0809 仅 1% (4B)
+#   - 0724 的 decay 占 10% (40B), 0809 仅 5% (20B)
+#   - 0809 是 3 阶段训练, 每阶段换数据配比; 0724 是单阶段
+#   - r7 是退火对比实验, 数据配方和 0724 完全不同
+#
+# 注意:
+#   - 0724 的 checkpoint 目录 "0724" (00_TRAIN_RES), 153 个 ckpt
+#   - 0809 的 checkpoint 目录 "0809-fresh-386b-lr1.5e-3", 68 个 ckpt
+#   - r7 的 checkpoint 目录 "0724-anneal-r7", 仅 5 个 ckpt (iter 690000→710000)
+#   - r7 的 eval 从 iter 685000 开始 (min_iter=685000)
+#   - 0724 和 0809 从 iter 0 开始
+#   - 三者 tokens_per_iter 相同 (524288), 但 iter 范围不同:
+#     0724: 0→762940 (400B), 0809: 0→726222 (380.8B), r7: 685000→761294 (40B decay)
+#
+# 用法:
+#   python3 run.py configs/compare_400b_all.yaml
+#   python3 run.py configs/compare_400b_all.yaml --plot-only
+#   python3 run.py configs/compare_400b_all.yaml --scores
+# ================================================================
+
+models:
+  - name: "0724-400b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724"
+    preset: "qwen3-143M"
+
+  - name: "0809-386b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3"
+    preset: "qwen3-143M"
+
+  - name: "0724-anneal-r7"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r7"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 5000
+  min_iter: 0
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-400b-all"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

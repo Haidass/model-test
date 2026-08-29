@@ -39,6 +39,7 @@ TASK_STYLE = {
     "wikitext2":      {"label": "WikiText-2",     "color": "#009688", "marker": "h"},
     "blimp":          {"label": "BLiMP",          "color": "#673AB7", "marker": "p"},
     "arithmark":      {"label": "ArithMark 2.0",  "color": "#FF6F00", "marker": "H"},
+    "int_index":      {"label": "Int Index",      "color": "#9C27B0", "marker": "D"},
 }
 
 # Tasks where lower = better (perplexity/BPB), not accuracy
@@ -164,10 +165,14 @@ def plot_subplots(model_data, output_path, tasks, metrics, plot_cfg):
                 for entry in data:
                     tokens_B = entry["tokens_B"]
                     results = entry["results"]
-                    if task in results and metric in results[task]:
+                    if task == "int_index":
+                        ii = entry.get("int_index")
+                        if ii is not None:
+                            x_vals.append(tokens_B)
+                            y_vals.append(ii)
+                    elif task in results and metric in results[task]:
                         x_vals.append(tokens_B)
                         if task in PERPLEXITY_TASKS:
-                            # BPB: use raw value (no *100)
                             y_vals.append(results[task][metric])
                         else:
                             y_vals.append(results[task][metric] * 100)
@@ -207,7 +212,9 @@ def plot_subplots(model_data, output_path, tasks, metrics, plot_cfg):
         ax.set_xlabel("Training Tokens (B)", fontsize=10)
         ax.set_ylabel("BPB (bits/byte)" if task in PERPLEXITY_TASKS else "Accuracy (%)", fontsize=10)
         if n_models > 1 or len(metrics) > 1:
-            ax.legend(fontsize=8, loc='lower right')
+            handles, labels = ax.get_legend_handles_labels()
+            if labels:
+                ax.legend(fontsize=8, loc='lower right')
         ax.grid(True, alpha=0.3)
         ax.xaxis.set_major_formatter(mticker.FormatStrFormatter('%.1f'))
 
@@ -250,10 +257,14 @@ def plot_single(model_data, output_path, tasks, metrics, plot_cfg):
                 for entry in data:
                     tokens_B = entry["tokens_B"]
                     results = entry["results"]
-                    if task in results and metric in results[task]:
+                    if task == "int_index":
+                        ii = entry.get("int_index")
+                        if ii is not None:
+                            x_vals.append(tokens_B)
+                            y_vals.append(ii)
+                    elif task in results and metric in results[task]:
                         x_vals.append(tokens_B)
                         if task in PERPLEXITY_TASKS:
-                            # BPB: use raw value (no *100)
                             y_vals.append(results[task][metric])
                         else:
                             y_vals.append(results[task][metric] * 100)
@@ -290,7 +301,9 @@ def plot_single(model_data, output_path, tasks, metrics, plot_cfg):
     has_ppl = any(t in PERPLEXITY_TASKS for t in tasks)
     ax.set_ylabel("BPB (bits/byte)" if has_ppl else "Accuracy (%)", fontsize=12)
     ax.set_title(f"Benchmark Curves: {', '.join(models)}", fontsize=13, fontweight='bold')
-    ax.legend(fontsize=7, loc='lower right', ncol=2)
+    handles, labels = ax.get_legend_handles_labels()
+    if labels:
+        ax.legend(fontsize=7, loc='lower right', ncol=2)
     ax.grid(True, alpha=0.3)
     ax.xaxis.set_major_formatter(mticker.FormatStrFormatter('%.1f'))
 
@@ -308,11 +321,14 @@ def save_json(model_data, output_path):
     for model, data in model_data.items():
         serializable[model] = []
         for entry in data:
-            serializable[model].append({
+            d = {
                 "iter": entry["iter"],
                 "tokens_B": entry["tokens_B"],
                 "results": entry["results"],
-            })
+            }
+            if entry.get("int_index") is not None:
+                d["int_index"] = entry["int_index"]
+            serializable[model].append(d)
     with open(json_path, 'w') as f:
         json.dump(serializable, f, indent=2, ensure_ascii=False)
     print(f"JSON saved: {json_path}")

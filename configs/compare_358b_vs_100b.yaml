@@ -1,0 +1,64 @@
+# ================================================================
+# model-test config — 358.2B vs 100B fresh training comparison
+#
+# 对比 3 个 143M fresh 模型, 同架构同数据源, 不同训练量和数据配比:
+# ┌────────────────────────┬──────────┬──────────┬──────────────────────────────┐
+# │ Model                  │ Tokens   │ LR       │ Data mix                     │
+# ├────────────────────────┼──────────┼──────────┼──────────────────────────────┤
+# │ 0809-fresh-358b        │ 358.2B   │ 1.5e-3   │ 3阶段: 70/1/29→60/5/35→80/4/16 │
+# │ 0809-fresh-100b-lr1.5  │ 100B     │ 1.5e-3   │ T0-hq 53%+dclm 36%+math+zh   │
+# │ 0806-fresh-100b        │ 100B     │ 3e-4     │ T0-hq 50%+dclm 35%+math+zh   │
+# └────────────────────────┴──────────┴──────────┴──────────────────────────────┘
+#
+# 关键对比:
+#   - 358b vs 100b(1.5e-3): 同LR, 看数据量3.5x的效果, 100b在80B开始退火而358b在338B
+#   - 100b(1.5e-3) vs 100b(3e-4): 同数据量, 看LR 5x的影响
+#   - 358b在0-100B区间无退火, 100b在80B开始退火 → 稳定阶段 vs 退火阶段效果
+#
+# Usage:
+#   python3 run.py configs/compare_358b_vs_100b.yaml
+#   python3 run.py configs/compare_358b_vs_100b.yaml --plot-only
+#   python3 run.py configs/compare_358b_vs_100b.yaml --scores
+#   python3 run.py configs/compare_358b_vs_100b.yaml --list-checkpoints
+# ================================================================
+
+models:
+  - name: "0809-fresh-358b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-386b-lr1.5e-3"
+    preset: "qwen3-143M"
+
+  - name: "0809-fresh-100b-lr1.5e-3"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0809-fresh-100b-lr1.5e-3"
+    preset: "qwen3-143M"
+
+  - name: "0806-fresh-100b"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-fresh-100b-new"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 10000             # 358b有~69点, 100b有~20点
+  min_iter: 0             # 从头对比
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-358b-vs-100b"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

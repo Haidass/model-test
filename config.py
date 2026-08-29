@@ -51,7 +51,9 @@ BENCHMARK_DATA = {
     "blimp":          "/mnt/models/BENCHMARKS/blimp/test",
     "arithmark":      "/mnt/models/BENCHMARKS/arithmark/test",
     "wikitext2":      "/mnt/models/BENCHMARKS/wikitext2/test",
+    "acibench":       "/mnt/models/BENCHMARKS/ACI-BENCH/test/test-00000-of-00001.parquet",
 }
+
 
 # ============================================================
 # Model architecture presets
@@ -69,7 +71,7 @@ MODEL_PRESETS = {
         "seq_length": 4096,
         "max_position_embeddings": 4096,
         "kv_channels": 64,
-        "rotary_base": 1000000,
+        "rotary_base": 100000,
         "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
     },
     "qwen3-400M": {
@@ -82,7 +84,7 @@ MODEL_PRESETS = {
         "seq_length": 4096,
         "max_position_embeddings": 4096,
         "kv_channels": 64,
-        "rotary_base": 1000000,
+        "rotary_base": 100000,
         "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
     },
 }
@@ -104,6 +106,7 @@ TASK_GROUPS = {
     "blimp":          ["blimp"],
     "arithmark":      ["arithmark"],
     "wikitext2":      ["wikitext2"],
+    "acibench":       ["acibench"],
 }
 
 # ============================================================

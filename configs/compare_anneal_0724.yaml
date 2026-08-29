@@ -1,0 +1,79 @@
+# ================================================================
+# model-test config — 0724 annealing, complete models only (r1,r2,r6,r8,r9,r10)
+#
+# 只包含训练完整的 20B 退火模型, 评测点一致:
+#   - 全部 20 个 eval 点, 间隔 2000, 范围 686000→723147
+#   - 数据可直接对比, 折线图无间隔/范围错位问题
+#
+# 模型列表:
+# ┌─────┬───────────────────────────────────────────────────────┐
+# │ Run │ Anneal data mix (key components)                     │
+# ├─────┼───────────────────────────────────────────────────────┤
+# │ r1  │ math35 + T0 25 + stack 20 + wiki 15 + minimind 3     │
+# │ r2  │ en-l3 47 + math 25 + wiki 12 + stack 5 + cosmo 3     │
+# │ r6  │ r6_mix 100% (symlink mix: UltraX + cosmo + wiki)     │
+# │ r8  │ T0-hq(≥0.9) 60 + wiki 15 + math 7 + pg19 5 (无blimp) │
+# │ r9  │ finepdfs 44 + dclm-edu 26 + T0-hq 18 (无blimp)       │
+# │ r10 │ finepdfs 36 + dclm 32 + T0-hq 16 + wiki 5            │
+# └─────┴───────────────────────────────────────────────────────┘
+#
+# 用法:
+#   python3 run.py configs/compare_anneal_0724.yaml --plot-only
+#   python3 run.py configs/compare_anneal_0724.yaml --scores
+# ================================================================
+
+models:
+  # - name: "anneal-r1"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal"
+  #   preset: "qwen3-143M"
+
+  # - name: "anneal-r2"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r2"
+  #   preset: "qwen3-143M"
+
+  - name: "anneal-r6"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r6"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r8"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r8"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r9"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r9"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r10"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r10"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - arc_challenge
+  - hellaswag
+  - piqa
+  # - blimp
+  - arithmark
+  # - wikitext2
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000
+  min_iter: 685000
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-anneal-0724"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

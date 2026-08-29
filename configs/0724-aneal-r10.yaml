@@ -1,7 +1,7 @@
 # model-test config — 143M, 0724-anneal-r10 (20B annealing), 8 NPU parallel
 model:
   name: "0724-anneal-r10"
-  checkpoint_dir: "/mnt/models/0724-anneal-r10"
+  checkpoint_dir: "/mnt/models//00_TRAIN_RES/0724-anneal-r10"
   preset: "qwen3-143M"
   output_dir: null
 
@@ -9,9 +9,9 @@ benchmarks:
   - arc_easy
   - hellaswag
   - piqa
-  - blimp
-  - arithmark
-  - wikitext2
+  # - blimp
+  # - arithmark
+  # - wikitext2
 
 runtime:
   num_npus: 8

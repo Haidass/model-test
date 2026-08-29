@@ -1,0 +1,135 @@
+# ================================================================
+# model-test config — ALL annealing models comparison
+#
+# 11 个 143M 退火模型, 来自两个不同 base model 的退火实验
+#
+# ════════════════════════════════════════════════════════════════
+# Group A: 0724 base annealing (resume from 0724 iter685k ≈ 360B)
+# 共 10 轮退火实验, 每轮换不同数据配方做 20B cosine decay
+# base: 0724 (400B, T0 60% + zh 30% + code 5% + wiki 5%, lr=3e-4)
+# decay: 20B (38147 iters, 685k→723k), min_lr=3e-5
+# r7 例外: 40B decay (76294 iters, 685k→761k)
+# ════════════════════════════════════════════════════════════════
+#
+# ┌──────┬────────────────────────────────────────────────────────────────────┬────────────┬──────────┐
+# │ Round│ Data mix (主要成分)                                               │ ckpts      │ 完整性   │
+# ├──────┼────────────────────────────────────────────────────────────────────┼────────────┼──────────┤
+# │ r1   │ math 35% + T0 25% + cci4-stack 20% + wiki 15%                    │ 20 (686→723)│ 完整    │
+# │ r2   │ en-l3 47% + math 25% + wiki 12% + cci4-stack 5%                   │ 20          │ 完整    │
+# │ r3   │ en-l3 32% + en-l3-qa 15% + wiki 12% + cosmo 9% + rewritten 6%    │ 0 (无ckpt)  │ 中断    │
+# │ r4   │ en-l3 47% + math 15% + wiki 22% + cci4-stack 5%                  │ 0 (无ckpt)  │ 中断    │
+# │ r5   │ T0 55% + dclm-edu 25% + cci4-wiki 3% + wikihow 6%                │ 10          │ 不完整  │
+# │ r6   │ r6_mix 100% (预混合: dclm-edu 50% + T0 15% + wiki 15% + ...)     │ 20          │ 完整    │
+# │ r7   │ T0 51% + wiki 12% + pg19 7% + zh 7% + minimind 9% (40B decay!)   │ 5           │ 不完整  │
+# │ r8   │ T0-hq 60% + wiki 15% + math 7% + pg19 5% + zh-l3 3%             │ 20          │ 完整    │
+# │ r9   │ finepdfs-edu 44% + dclm-edu 26% + T0-hq 18%                     │ 20          │ 完整    │
+# │ r10  │ finepdfs-edu 36% + dclm 32% + T0-hq 16% + wiki 5%               │ 20          │ 完整    │
+# └──────┴────────────────────────────────────────────────────────────────────┴────────────┴──────────┘
+#
+# ════════════════════════════════════════════════════════════════
+# Group B: 0806 base annealing (resume from 0806-100b iter150k ≈ 79B)
+# base: 0806-fresh-100b (100B, T0-hq 53% + dclm 36% + math 1% + zh 10%, lr=3e-4)
+# decay: 20B (38146 iters, 150k→188k), min_lr=3e-5
+# ════════════════════════════════════════════════════════════════
+#
+# ┌──────────────────────┬────────────────────────────────────────────────────────────────────┬────────────┐
+# │ Model                │ Data mix (主要成分)                                               │ ckpts      │
+# ├──────────────────────┼────────────────────────────────────────────────────────────────────┼────────────┤
+# │ 0806-anneal-150k     │ T0-hq 50% + dclm 33% + math 3% + wiki 5% + zh 3% + minimind 3%  │ 20 (152→188)│
+# └──────────────────────┴────────────────────────────────────────────────────────────────────┴────────────┘
+#
+# 关键差异:
+#   - r1-r6: 早期实验, 数据以 cci4/en-l3/math 为主, 逐渐引入 T0-hq
+#   - r7: 唯一 40B decay (其他都是 20B), 数据含 pg19/babylm/swag 等小数据集
+#   - r8-r10: 后期实验, 数据以 T0-hq/finepdfs/dclm 为主, 更接近最终配方
+#   - r8→r9→r10: finepdfs-edu 比例 0%→44%→36%, dclm-edu/dclm 0%→26%→32%
+#   - 0806-anneal: 不同 base model (79B vs 360B), 相同 20B decay, 数据配方类似 r8
+#
+# 注意:
+#   - r3, r4: 训练中断, 无 checkpoint, 但有 eval 结果 (eval 从已有 ckpt 评测)
+#   - r7: eval 间隔=5000 (非2000), 40B decay (非20B)
+#   - 0806-anneal 的 eval 起始 iter=152000 (base 在 150k 处)
+#   - 0724 anneal 的 eval 起始 iter=686000 (base 在 685k 处)
+#   - 两者在折线图上位于完全不同的 x 轴位置 (79B vs 360B)
+#
+# 用法:
+#   python3 run.py configs/compare_anneal_all.yaml --plot-only
+#   python3 run.py configs/compare_anneal_all.yaml --scores
+#   # 仅看 0724 退火: python3 run.py configs/compare_anneal_0724_all.yaml
+#   # 仅看完整模型:  python3 run.py configs/compare_anneal_0724.yaml
+# ================================================================
+
+models:
+  # ── Group A: 0724 base annealing (iter 685k → 723k/761k) ──
+  - name: "anneal-r1"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r2"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r2"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r3"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r3"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r4"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r4"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r5"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r5"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r6"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r6"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r7"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r7"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r8"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r8"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r9"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r9"
+    preset: "qwen3-143M"
+
+  - name: "anneal-r10"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0724-anneal-r10"
+    preset: "qwen3-143M"
+
+  # ── Group B: 0806 base annealing (iter 150k → 188k) ──
+  - name: "0806-anneal-150k"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/0806-anneal-iter150k"
+    preset: "qwen3-143M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000
+  min_iter: 0              # 包含 0806-anneal (从 152k 开始) 和 0724-anneal (从 686k 开始)
+  eval_batch_size: 128
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 7000
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_output-anneal-all"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true
