@@ -1,0 +1,90 @@
+# ================================================================
+# model-test config — EXPS-0901 ultra-en vs ultra-en-hq 对比
+#
+# 两个 143M 模型在 20B tokens 上的数据质量对比
+# 唯一差异: 数据源
+#   ultra-en:    GEN/ultrafineweb-en-T0    (标准质量)
+#   ultra-en-hq: GEN/ultrafineweb-en-T0-hq (高质量子集)
+# 其余完全相同: 143M, WSD(lr=1.5e-3, warmup 3814, decay 3814),
+#              20B tokens (38146 iters), gbs=128, seed=42
+#
+# 用法:
+#   python3 run.py configs/exps-compare-ultra-en.yaml
+#   python3 run.py configs/exps-compare-ultra-en.yaml --plot-only
+#   python3 run.py configs/exps-compare-ultra-en.yaml --scores
+# ================================================================
+
+models:
+  # - name: "ultra-en"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-0901-ultra-en"
+  #   preset: "qwen3-143M"
+
+  # - name: "ultra-en-hq"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-0901-ultra-en-hq"
+  #   preset: "qwen3-143M"
+
+  # - name: "ultra-en"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-56M-base"
+  #   preset: "qwen3-56M"
+
+  # - name: "ultra-en-hq"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-56M-hq"
+  #   preset: "qwen3-56M"
+
+  # - name: "ultra-en"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-263M-base"
+  #   preset: "qwen3-263M"
+
+  # - name: "ultra-en-hq"
+  #   checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-263M-hq"
+  #   preset: "qwen3-263M"
+
+  # - name: "ultra-en"
+  #   checkpoint_dir: "/mnt/models/EXPS-469M-base"
+  #   preset: "qwen3-469M"
+
+  # - name: "ultra-en-hq"
+  #   checkpoint_dir: "/mnt/models/EXPS-469M-hq"
+  #   preset: "qwen3-469M"
+
+
+  - name: "ultra-en"
+    checkpoint_dir: "/mnt/models/EXPS-803M-base"
+    preset: "qwen3-803M"
+
+  - name: "ultra-en-hq"
+    checkpoint_dir: "/mnt/models/EXPS-803M-hq"
+    preset: "qwen3-803M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - openbookqa
+  - winogrande
+  - csqa
+  - siqa
+  - mmlu
+  - sciq
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000
+  min_iter: 0
+  eval_batch_size: 32
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 29999
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_803M-ultra-en-vs-hq"
+
+plot:
+  metrics:
+    - acc
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

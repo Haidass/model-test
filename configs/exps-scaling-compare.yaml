@@ -1,0 +1,54 @@
+# model-test comparison — EXPS scaling series (56M→143M→263M→470M→803M)
+#
+# All models: 20B WSD, T0-hq data, 3:1 GQA, head_dim=64, ffn=2.67x, vocab=64k
+# Compare quality (hq) variants across model sizes.
+#
+# Usage:
+#   python3 run.py configs/exps-scaling-compare.yaml --eval-only
+#   python3 run.py configs/exps-scaling-compare.yaml --plot-only
+#   python3 run.py configs/exps-scaling-compare.yaml --scores
+
+models:
+  - name: "56M-hq"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-56M-hq"
+    preset: "qwen3-56M"
+  - name: "143M-hq"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-0901-ultra-en-hq"
+    preset: "qwen3-143M"
+  - name: "263M-hq"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-263M-hq"
+    preset: "qwen3-263M"
+  - name: "470M-hq"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-470M-hq"
+    preset: "qwen3-469M"
+  - name: "803M-hq"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-803M-hq"
+    preset: "qwen3-803M"
+
+benchmarks:
+  - arc_easy
+  - hellaswag
+  - piqa
+  - arithmark
+
+runtime:
+  num_npus: 8
+  npu_start: 0
+  step: 2000
+  eval_batch_size: 16
+  skip_existing: true
+  tokens_per_iter: 524288
+  num_fewshot: 0
+  master_port_base: 30001
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_exps_scaling"
+
+plot:
+  metrics:
+    - acc
+    - int_index
+  y_min: "auto"
+  y_max: "auto"
+  y_padding: 3.0
+  dpi: 150
+  separate_subplots: true
+  single_all_in_one: true

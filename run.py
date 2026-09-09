@@ -160,7 +160,8 @@ def cmd_plot(cfg, model_name, model_cfg=None):
     seen = set()
     tasks = [t for t in tasks if not (t in seen or seen.add(t))]
     tasks.append("average")
-    tasks.append("int_index")
+    if "int_index" in metrics:
+        tasks.append("int_index")
 
     tasks_str = repr(tasks)
     metrics_str = repr(metrics)
@@ -238,7 +239,8 @@ def cmd_compare(cfg):
     seen = set()
     tasks = [t for t in tasks if not (t in seen or seen.add(t))]
     tasks.append("average")
-    tasks.append("int_index")
+    if "int_index" in metrics:
+        tasks.append("int_index")
 
     # Build model specs: [(name, log_dir), ...]
     model_specs = []

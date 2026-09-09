@@ -40,6 +40,9 @@ TASK_STYLE = {
     "blimp":          {"label": "BLiMP",          "color": "#673AB7", "marker": "p"},
     "arithmark":      {"label": "ArithMark 2.0",  "color": "#FF6F00", "marker": "H"},
     "int_index":      {"label": "Int Index",      "color": "#9C27B0", "marker": "D"},
+    "csqa":           {"label": "CommonsenseQA",  "color": "#3F51B5", "marker": "<"},
+    "siqa":           {"label": "SocialIQA",      "color": "#8BC34A", "marker": ">"},
+    "sciq":           {"label": "SciQ",           "color": "#FFC107", "marker": "D"},
 }
 
 # Tasks where lower = better (perplexity/BPB), not accuracy

@@ -52,6 +52,9 @@ BENCHMARK_DATA = {
     "arithmark":      "/mnt/models/BENCHMARKS/arithmark/test",
     "wikitext2":      "/mnt/models/BENCHMARKS/wikitext2/test",
     "acibench":       "/mnt/models/BENCHMARKS/ACI-BENCH/test/test-00000-of-00001.parquet",
+    "csqa":           "/mnt/models/BENCHMARKS/csqa/test",
+    "siqa":           "/mnt/models/BENCHMARKS/siqa/test",
+    "sciq":           "/mnt/models/BENCHMARKS/sciq/test",
 }
 
 
@@ -87,6 +90,58 @@ MODEL_PRESETS = {
         "rotary_base": 100000,
         "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
     },
+    "qwen3-56M": {
+        "num_layers": 20,
+        "hidden_size": 384,
+        "num_attention_heads": 6,
+        "num_query_groups": 2,
+        "ffn_hidden_size": 1024,
+        "padded_vocab_size": 64000,
+        "seq_length": 4096,
+        "max_position_embeddings": 4096,
+        "kv_channels": 64,
+        "rotary_base": 100000,
+        "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
+    },
+    "qwen3-263M": {
+        "num_layers": 34,
+        "hidden_size": 768,
+        "num_attention_heads": 12,
+        "num_query_groups": 4,
+        "ffn_hidden_size": 2048,
+        "padded_vocab_size": 64000,
+        "seq_length": 4096,
+        "max_position_embeddings": 4096,
+        "kv_channels": 64,
+        "rotary_base": 100000,
+        "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
+    },
+    "qwen3-469M": {
+        "num_layers": 28,
+        "hidden_size": 1152,
+        "num_attention_heads": 18,
+        "num_query_groups": 6,
+        "ffn_hidden_size": 3072,
+        "padded_vocab_size": 64000,
+        "seq_length": 4096,
+        "max_position_embeddings": 4096,
+        "kv_channels": 64,
+        "rotary_base": 100000,
+        "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
+    },
+    "qwen3-803M": {
+        "num_layers": 28,
+        "hidden_size": 1536,
+        "num_attention_heads": 24,
+        "num_query_groups": 8,
+        "ffn_hidden_size": 4096,
+        "padded_vocab_size": 64000,
+        "seq_length": 4096,
+        "max_position_embeddings": 4096,
+        "kv_channels": 64,
+        "rotary_base": 100000,
+        "tokenizer_path": "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k",
+    },
 }
 
 # ============================================================
@@ -107,6 +162,9 @@ TASK_GROUPS = {
     "arithmark":      ["arithmark"],
     "wikitext2":      ["wikitext2"],
     "acibench":       ["acibench"],
+    "csqa":           ["csqa"],
+    "siqa":           ["siqa"],
+    "sciq":           ["sciq"],
 }
 
 # ============================================================

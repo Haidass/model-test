@@ -69,6 +69,9 @@ TASK_ABBREV = {
     "blimp": "blimp",
     "arithmark": "arith",
     "acibench": "aci",
+    "csqa": "csqa",
+    "siqa": "siqa",
+    "sciq": "sciq",
 }
 
 
@@ -300,6 +303,10 @@ def scan_all_logs(model_name, log_dir, tokens_per_iter=524288):
         tokens_B = iter_num * tokens_per_iter / 1e9
 
         # Merge results: arc_easy log contains both arc_easy and arc_challenge scores
+        # Multi-subject benchmarks (MMLU 57 subjects, CEval, CMMLU, etc.) only keep
+        # the total/aggregate score — individual subjects are NOT expanded as
+        # separate columns (would create 57+ columns in the scores table).
+        MULTI_SUBJECT_TASKS = {"mmlu", "ceval", "cmmlu", "agieval", "bbh"}
         merged = {}
         for task_prefix, scores in task_results.items():
             for subject, score_data in scores.items():
@@ -314,8 +321,12 @@ def scan_all_logs(model_name, log_dir, tokens_per_iter=524288):
                         merged[task_prefix] = score_data
                     elif "bpb" in score_data and "bpb" not in merged[task_prefix]:
                         merged[task_prefix] = score_data
+                elif task_prefix in MULTI_SUBJECT_TASKS:
+                    # Skip individual subjects for multi-subject benchmarks
+                    # (e.g. MMLU's 57 subjects — only total is kept)
+                    pass
                 else:
-                    # Per-subject scores (e.g. MMLU subjects or arc_easy/arc_challenge)
+                    # Per-subject scores (e.g. arc_easy/arc_challenge in arc log)
                     if subject not in merged:
                         merged[subject] = score_data
 

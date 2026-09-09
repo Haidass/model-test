@@ -50,6 +50,9 @@ TASK_DURATION_ESTIMATES = {
     "piqa": 19,
     "arithmark": 11,
     "acibench": 1500,
+    "csqa": 15,
+    "siqa": 25,
+    "sciq": 30,
 }
 
 
