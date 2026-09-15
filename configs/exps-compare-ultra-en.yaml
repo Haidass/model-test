@@ -48,13 +48,22 @@ models:
   #   preset: "qwen3-469M"
 
 
-  - name: "ultra-en"
-    checkpoint_dir: "/mnt/models/EXPS-803M-base"
-    preset: "qwen3-803M"
+  # - name: "ultra-en"
+  #   checkpoint_dir: "/mnt/models/EXPS-803M-base"
+  #   preset: "qwen3-803M"
 
-  - name: "ultra-en-hq"
-    checkpoint_dir: "/mnt/models/EXPS-803M-hq"
-    preset: "qwen3-803M"
+  # - name: "ultra-en-hq"
+  #   checkpoint_dir: "/mnt/models/EXPS-803M-hq"
+  #   preset: "qwen3-803M"
+
+  - name: "ultra-en"
+    checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-143M-base"
+    preset: "qwen3-143M"
+
+  - name: "ultra-en-07"
+    checkpoint_dir: "/mnt/models/EXPS-143M-0.7"
+    preset: "qwen3-143M"
+
 
 benchmarks:
   - arc_easy
@@ -77,7 +86,7 @@ runtime:
   tokens_per_iter: 524288
   num_fewshot: 0
   master_port_base: 29999
-  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_803M-ultra-en-vs-hq"
+  comparison_output_dir: "/mnt/models/CODE/model-test/comparison_143M-ultra-en-vs-07"
 
 plot:
   metrics:

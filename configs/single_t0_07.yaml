@@ -1,0 +1,45 @@
+# single_t0_07.yaml — T0 score>=0.7 子集 → Megatron bin/idx
+# 参照: single_t0_hq.yaml（hq 转换流程，输出 /mnt/models/DATA_BIN/GEN/ultrafineweb-en-T0-hq）
+# 源数据: 108 个 parquet, 38,994,245 行, ~75.8 GiB（由 batch1+batch2 抽取合并，字段 content/score/source）
+# 预计 token: ~31.3B → 4 个 shard × ~10B（bin_target_tokens=10B），输出 ~125-140 GB
+# 首次运行: python3 /mnt/models/CODE/data-convert/run.py <本配置>
+#          （转换前有一次 [y/N] 确认；或用同目录 convert_t0_07_to_bin.sh 自动应答）
+# 中断续传: 加 --resume（勿在首次运行时使用）
+
+datasets:
+  t0_07:
+    input: "/mnt/models/DATA_INIT/ultrafineweb-en-T0-0.7"
+    format: parquet
+    text_field: content
+    handler: GeneralPretrainHandler
+
+mix:
+  target_tokens: 1000000000000   # 1T 哨兵值 = 全量转换全部 108 个文件
+  bin_target_tokens: 10000000000 # 每 shard 目标 10B tokens（与 hq 一致）
+  ratio:
+    t0_07: 1.0
+
+output:
+  base_dir: "/mnt/models/DATA_BIN/GEN"
+  subdir:
+    t0_07: "ultrafineweb-en-T0-0.7"
+
+sampling:
+  count: 100
+  wait_confirm: false
+
+runtime:
+  docker: verl
+  mindspeed_dir: "/mnt/models/CODE/MindSpeed-LLM-v2.3.0"
+  tokenizer: "/mnt/models/TOKENIZER_GEN/tokenizer_sp_v3_64k"
+  cache_dir: "/mnt/data1/tmp-convert-t007"   # 专用缓存目录，避免与其他转换任务冲突
+  log_dir: "/mnt/data1/logs/convert"
+  append_eod: true
+
+nodes:
+  - host: "110.129.0.16"
+    user: root
+    alias: "gpu-server-02"
+  - host: "110.129.0.18"
+    user: root
+    alias: "gpu-server-03"

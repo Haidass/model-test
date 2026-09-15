@@ -19,9 +19,10 @@ model:
   # checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-0901-ultra-en"
   # checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-0901-ultra-en-hq"
   # checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-56M-base"
-  checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-56M-hq"
-  # preset: "qwen3-143M"
-  preset: "qwen3-56M"
+  # checkpoint_dir: "/mnt/models/00_TRAIN_RES/EXPS-56M-hq"
+  checkpoint_dir: "/mnt/models/EXPS-143M-0.7"
+  preset: "qwen3-143M"
+  # preset: "qwen3-56M"
   output_dir: null
 
 benchmarks:
